@@ -2,6 +2,18 @@
   "byokConnections": {
     "title": "AI Settings & API Connections",
     "description": "Connect your own provider. Your provider charges your account directly.",
+    "automaticUnavailable": "Automatic WhatsApp replies are not available yet. Connection management and assistant previews do not send WhatsApp messages.",
+    "providerErrors": {
+      "authentication": "The provider rejected the API key.",
+      "billing": "The provider reported a billing issue.",
+      "invalid_request": "The provider rejected the model or request.",
+      "invalid_response": "The provider returned an invalid response.",
+      "rate_limited": "The provider rate limit was reached.",
+      "timeout": "The provider did not respond in time.",
+      "unavailable": "The provider is currently unavailable.",
+      "model_list_too_large": "The provider returned too many model pages.",
+      "missing_credential": "The provider credential is missing."
+    },
     "current": "Current connection",
     "none": "No provider is connected.",
     "provider": "Provider",

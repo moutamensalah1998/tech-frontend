@@ -1,7 +1,7 @@
 export const environment = {
   apiUrl: 'https://prog-gate.cloud/backend/api',
   production: false,
-  byokConnectionsEnabled: false,
+  byokConnectionsEnabled: true,
   meta: {
     appId: '1506133857645770',
     configId: '1623379982850888',

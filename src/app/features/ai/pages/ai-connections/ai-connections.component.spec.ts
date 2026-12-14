@@ -71,4 +71,13 @@ describe('AiConnectionsComponent', () => {
     expect(service.preview).toHaveBeenCalledOnceWith('Customer question');
     expect(component.previewResult).toBe('Assistant answer');
   });
+
+  it('displays a safe provider error instead of a generic failure', () => {
+    service.preview.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 422, error: { message: 'Provider error: authentication' },
+    })));
+    component.previewPrompt = 'Question';
+    component.generatePreview();
+    expect(component.error).toBe('byokConnections.providerErrors.authentication');
+  });
 });

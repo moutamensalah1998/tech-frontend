@@ -217,7 +217,11 @@ export class AiConnectionsComponent implements OnInit {
     request.pipe(finalize(() => this.busy = false)).subscribe({
       next: onSuccess,
       error: (error: HttpErrorResponse) => {
-        this.error = error.status === 403 ? 'byokConnections.forbidden'
+        const providerError = typeof error.error?.message === 'string'
+          ? error.error.message.match(/^Provider error: (authentication|billing|invalid_request|invalid_response|rate_limited|timeout|unavailable|model_list_too_large|missing_credential)$/)?.[1]
+          : null;
+        this.error = providerError ? `byokConnections.providerErrors.${providerError}`
+          : error.status === 403 ? 'byokConnections.forbidden'
           : error.status === 409 ? 'byokConnections.notReady'
           : error.status === 429 ? 'byokConnections.rateLimited'
           : 'byokConnections.requestFailed';
