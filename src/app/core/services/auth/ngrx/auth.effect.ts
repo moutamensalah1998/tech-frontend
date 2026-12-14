@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
@@ -28,15 +29,22 @@ export class AuthEffects {
     switchMap((credentials) =>
       this.authService.login(credentials).pipe(
         map((response: AuthResponse) => {
-          if (response.success && response.status_code === 200) {
-            return AuthActions.loginSuccess({ token: response.data!.access_token });
+          if (response.success && response.status_code === 200 && response.data?.access_token) {
+            return AuthActions.loginSuccess({ token: response.data.access_token });
           } else {
-            return AuthActions.loginFailure({ error: 'Invalid credentials' });
+            return AuthActions.loginFailure({ error: 'auth.signIn.invalidResponse' });
           }
         }),
-        catchError((error: any) => {
-          console.error('Login error caught in effect:', error);
-          const message = error?.error?.message || error?.message || 'Unknown error';
+        catchError((error: unknown) => {
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          console.error('Login request failed', { status });
+          const message = status === 401
+            ? 'auth.signIn.invalidCredentials'
+            : status === 429
+              ? 'auth.signIn.tooManyAttempts'
+              : status === 0 || status >= 500
+                ? 'auth.signIn.serviceUnavailable'
+                : 'auth.signIn.invalidResponse';
           return of(AuthActions.loginFailure({ error: message }));
         })
       )
@@ -63,7 +71,6 @@ export class AuthEffects {
         this.authService.refreshToken().pipe(
           map((response: AuthResponse) => {
             const token = response.data!.access_token;
-            document.cookie = `session=${token}; path=/; Secure; SameSite=None`;
             return AuthActions.refreshTokenSuccess({ token });
           }),
           catchError((error: any) =>
@@ -79,14 +86,12 @@ export class AuthEffects {
       ofType(logout),
       switchMap(() => {
         return this.authService.logout().pipe(
-          map(() => AuthActions.logoutSuccess())
+          map(() => AuthActions.logoutSuccess()),
+          catchError((error: any) =>
+            of(AuthActions.logoutFailure({ error }))
+          )
         );
-
-      }),
-      catchError((error: any) =>
-        of(AuthActions.logoutFailure({ error }))
-      )
-    ),
-    { dispatch: false }
+      })
+    )
   );
 }

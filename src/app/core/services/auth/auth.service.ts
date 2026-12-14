@@ -1,27 +1,22 @@
 import { Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { Observable, throwError } from 'rxjs';
-import { catchError, map, take } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { map, take } from 'rxjs/operators';
 import { ApiService } from '../../api/api.service';
 import {
   AuthResponse,
   LoginCredentials,
 } from '../../models/auth.types';
 import { AuthState } from './ngrx/auth.reducer';
-import { CookieService } from 'ngx-cookie-service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private basePath = 'v1/auth';
-  private refreshAttempts = 0;
-  private maxRefreshAttempts = 3;
-
   constructor(
     private apiService: ApiService,
-    private store: Store<{ auth: AuthState }>,
-    private cookieService: CookieService
+    private store: Store<{ auth: AuthState }>
   ) { }
 
 
@@ -87,16 +82,10 @@ export class AuthService {
   }
 
   login(credentials: LoginCredentials): Observable<AuthResponse> {
-    return this.apiService.post<AuthResponse>(`${this.basePath}/login`, credentials);
+    return this.apiService.post<AuthResponse>(`${this.basePath}/login`, credentials, { retries: 0 });
   }
 
-  refreshToken(): Observable<any> {
-    if (this.refreshAttempts >= this.maxRefreshAttempts) {
-      this.logout();
-      return throwError(() => new Error('please login again'));
-    }
-    this.refreshAttempts++;
-
+  refreshToken(): Observable<AuthResponse> {
     return this.apiService
       .post<AuthResponse>(`${this.basePath}/refresh`, {});
   }

@@ -40,10 +40,10 @@ export class ApiService {
     return throwError(() => error);
   }
 
-  private addRetryStrategy<T>(observable: Observable<T>): Observable<T> {
+  private addRetryStrategy<T>(observable: Observable<T>, maxRetries = this.retryStrategy.maxRetries): Observable<T> {
     return observable.pipe(
       retry({
-        count: this.retryStrategy.maxRetries,
+        count: maxRetries,
         delay: (error: any, retryAttempt: number) => {
           const status = error?.status;
           if (typeof status === 'number' && status >= 400 && status < 500 && status !== 401) {
@@ -81,8 +81,9 @@ export class ApiService {
   }
 
   post<T>(endpoint: string, body?: any, options?: RequestOptions): Observable<T> {
-    const opts = { ...(options || {}), headers: this.getNoCacheHeaders(options?.headers) };
-    return this.addRetryStrategy(this.http.post<T>(this.buildUrl(endpoint), body, opts));
+    const { retries, ...requestOptions } = options || {};
+    const opts = { ...requestOptions, headers: this.getNoCacheHeaders(options?.headers) };
+    return this.addRetryStrategy(this.http.post<T>(this.buildUrl(endpoint), body, opts), retries);
   }
 
   put<T>(endpoint: string, body: any, options?: RequestOptions): Observable<T> {
