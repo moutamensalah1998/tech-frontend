@@ -14,7 +14,7 @@ describe('AiConnectionsComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<AIConnectionService>('AIConnectionService', [
-      'get', 'save', 'test', 'models', 'setModel', 'setInstructions', 'setEnabled', 'disconnect', 'usage',
+      'get', 'save', 'test', 'preview', 'models', 'setModel', 'setInstructions', 'setEnabled', 'disconnect', 'usage',
       'knowledge', 'createKnowledge', 'updateKnowledge', 'deleteKnowledge',
     ]);
     const translations = jasmine.createSpyObj<TranslationService>('TranslationService', ['translate']);
@@ -62,5 +62,13 @@ describe('AiConnectionsComponent', () => {
     expect(component.knowledgeTitle).toBe('');
     expect(component.knowledgeContent).toBe('');
     expect(component.error).toBe('byokConnections.requestFailed');
+  });
+
+  it('displays the provider preview without sending a WhatsApp message', () => {
+    service.preview.and.returnValue(of({ text: 'Assistant answer', request_id: 'request' }));
+    component.previewPrompt = 'Customer question';
+    component.generatePreview();
+    expect(service.preview).toHaveBeenCalledOnceWith('Customer question');
+    expect(component.previewResult).toBe('Assistant answer');
   });
 });

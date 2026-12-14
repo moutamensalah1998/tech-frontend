@@ -14,5 +14,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .model-editor { border-top: 1px solid #e3e5ef; margin-top: 20px; }
 .knowledge-item { border-top: 1px solid #e3e5ef; margin-top: 20px; padding-top: 12px; }
 .knowledge-item p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview-result { white-space: pre-wrap; overflow-wrap: anywhere; }
 .error { color: #a31b2c; }
 form button { margin-top: 18px; }

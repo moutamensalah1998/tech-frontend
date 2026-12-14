@@ -41,6 +41,14 @@
         <textarea id="instructions" name="instructions" [(ngModel)]="instructions" rows="6" maxlength="6000"></textarea>
         <button type="button" (click)="saveInstructions()" [disabled]="busy">{{ 'byokConnections.saveInstructions' | translate }}</button>
       </div>
+      <div class="model-editor" *ngIf="current.verified">
+        <h3>{{ 'byokConnections.previewTitle' | translate }}</h3>
+        <p>{{ 'byokConnections.previewNotice' | translate }}</p>
+        <label for="preview-prompt">{{ 'byokConnections.previewPrompt' | translate }}</label>
+        <textarea id="preview-prompt" name="preview-prompt" [(ngModel)]="previewPrompt" rows="4" maxlength="4000"></textarea>
+        <button type="button" (click)="generatePreview()" [disabled]="busy || !previewPrompt.trim()">{{ 'byokConnections.previewSubmit' | translate }}</button>
+        <p class="preview-result" *ngIf="previewResult">{{ previewResult }}</p>
+      </div>
     </ng-container>
   </div>
 

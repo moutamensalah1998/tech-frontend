@@ -38,6 +38,8 @@ export class AiConnectionsComponent implements OnInit {
   key = '';
   selectedModel = '';
   instructions = '';
+  previewPrompt = '';
+  previewResult = '';
   availableModels: string[] = [];
   busy = false;
   loaded = false;
@@ -74,6 +76,7 @@ export class AiConnectionsComponent implements OnInit {
       this.selectedModel = connection.model;
       this.instructions = connection.instructions;
       this.availableModels = [];
+      this.previewResult = '';
     });
   }
 
@@ -93,6 +96,12 @@ export class AiConnectionsComponent implements OnInit {
 
   discoverModels(): void {
     this.run(this.service.models(), models => this.availableModels = models);
+  }
+
+  generatePreview(): void {
+    if (this.busy || !this.previewPrompt.trim()) return;
+    this.previewResult = '';
+    this.run(this.service.preview(this.previewPrompt), result => this.previewResult = result.text);
   }
 
   loadUsage(): void {
@@ -197,6 +206,7 @@ export class AiConnectionsComponent implements OnInit {
       this.availableModels = [];
       this.selectedModel = '';
       this.instructions = '';
+      this.previewResult = '';
     });
   }
 

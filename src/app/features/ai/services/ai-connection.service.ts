@@ -57,6 +57,10 @@ export class AIConnectionService {
     return this.http.post<AIConnection>(`${this.url}/test`, {});
   }
 
+  preview(prompt: string): Observable<{ text: string; request_id: string }> {
+    return this.http.post<{ text: string; request_id: string }>(`${this.url}/preview`, { prompt });
+  }
+
   models(): Observable<string[]> {
     return this.http.get<string[]>(`${this.url}/models`);
   }
