@@ -58,7 +58,7 @@
     "inputTokens": "Input tokens",
     "outputTokens": "Output tokens",
     "knowledge": "Business knowledge",
-    "knowledgeNotice": "Add text or FAQs for this assistant. Only your account can access them.",
+    "knowledgeNotice": "Text and FAQs are stored in the database. File uploads are unavailable until S3 document storage is implemented.",
     "loadKnowledge": "Load knowledge",
     "noKnowledge": "No knowledge items on this page.",
     "editKnowledge": "Edit",
