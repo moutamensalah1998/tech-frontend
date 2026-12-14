@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { TranslationService } from '../../../../core/services/translation/translation.service';
 import { AIConnection, AIConnectionService } from '../../services/ai-connection.service';
@@ -19,6 +20,52 @@ describe('AiConnectionsComponent', () => {
     ]);
     const translations = jasmine.createSpyObj<TranslationService>('TranslationService', ['translate']);
     component = new AiConnectionsComponent(service, translations);
+  });
+
+  describe('AiConnectionsComponent layout', () => {
+    it('keeps the bottom of the page reachable in the dashboard', async () => {
+      const service = jasmine.createSpyObj<AIConnectionService>('AIConnectionService', ['get']);
+      service.get.and.returnValue(of(null));
+      const translations = {
+        translate: (key: string) => key,
+        getCurrentLang: () => of('en'),
+        getTranslationsLoaded$: () => of('en'),
+      };
+      await TestBed.configureTestingModule({
+        imports: [AiConnectionsComponent],
+        providers: [
+          { provide: AIConnectionService, useValue: service },
+          { provide: TranslationService, useValue: translations },
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(AiConnectionsComponent);
+      const container = document.createElement('div');
+      const desktop = window.matchMedia('(min-width: 768px)').matches;
+      container.style.cssText = desktop
+        ? 'height: 300px; width: 100%; overflow: hidden'
+        : 'width: 100%; overflow: visible';
+      document.body.appendChild(container);
+      container.appendChild(fixture.nativeElement);
+      try {
+        fixture.detectChanges();
+        const host: HTMLElement = fixture.nativeElement;
+        const lastCard: HTMLElement = host.querySelector('.card:last-child')!;
+        if (desktop) {
+          expect(getComputedStyle(host).overflowY).toBe('auto');
+          expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+          host.scrollTop = host.scrollHeight;
+          expect(host.scrollTop).toBeGreaterThan(0);
+        } else {
+          expect(getComputedStyle(host).overflowY).toBe('visible');
+          expect(host.scrollHeight).toBe(host.clientHeight);
+        }
+        expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
+        expect(lastCard.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.getBoundingClientRect().bottom + 1);
+      } finally {
+        fixture.destroy();
+        container.remove();
+      }
+    });
   });
 
   it('clears the key immediately and shows the saved masked connection', () => {

@@ -96,8 +96,6 @@
       <input id="knowledge-title" name="knowledge-title" [(ngModel)]="knowledgeTitle" maxlength="200" required />
       <label for="knowledge-content">{{ 'byokConnections.knowledgeContent' | translate }}</label>
       <textarea id="knowledge-content" name="knowledge-content" [(ngModel)]="knowledgeContent" rows="8" maxlength="20000" required></textarea>
-      <label for="knowledge-file">{{ 'byokConnections.importText' | translate }}</label>
-      <input id="knowledge-file" type="file" accept=".txt,.md,.csv,text/plain,text/csv" (change)="importText($event)" />
       <div class="actions">
         <button type="submit" [disabled]="busy || !knowledgeTitle.trim() || !knowledgeContent.trim()">{{ 'byokConnections.saveKnowledge' | translate }}</button>
         <button type="button" *ngIf="editingKnowledgeId" (click)="clearKnowledgeForm()" [disabled]="busy">{{ 'byokConnections.cancelEdit' | translate }}</button>

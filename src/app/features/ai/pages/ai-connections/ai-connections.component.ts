@@ -13,6 +13,7 @@ import { AIConnection, AIConnectionService, AIKnowledge, AIProvider, AIUsage } f
   imports: [CommonModule, FormsModule, TranslatePipe],
   templateUrl: './ai-connections.component.html',
   styleUrls: ['./ai-connections.component.css'],
+  host: { tabindex: '0' },
 })
 export class AiConnectionsComponent implements OnInit {
   readonly providers: { id: AIProvider; label: string }[] = [
@@ -161,29 +162,6 @@ export class AiConnectionsComponent implements OnInit {
       this.knowledgeOffset = 0;
       this.knowledgeLoaded = true;
     });
-  }
-
-  async importText(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      if (file.size > 80000) {
-        this.error = 'byokConnections.invalidKnowledgeFile';
-        return;
-      }
-      const content = await file.text();
-      if (!content.trim() || content.length > 20000) {
-        this.error = 'byokConnections.invalidKnowledgeFile';
-        return;
-      }
-      this.knowledgeContent = content;
-      this.error = '';
-    } catch {
-      this.error = 'byokConnections.invalidKnowledgeFile';
-    } finally {
-      input.value = '';
-    }
   }
 
   saveModel(): void {
