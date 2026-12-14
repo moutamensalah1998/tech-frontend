@@ -392,7 +392,7 @@
     "tagDeletedSuccessfully": "تم حذف العلامة بنجاح",
     "tagUpdatedSuccessfully": "تم تحديث العلامة بنجاح",
     "failedToSendTextMessage": "فشل إرسال الرسالة النصية",
-    "textMessageSentSuccessfully": "تم إرسال الرسالة النصية بنجاح",
+    "textMessageSentSuccessfully": "قبل واتساب الرسالة؛ بانتظار التسليم",
     "failedToSendMediaMessage": "فشل إرسال الرسالة الوسائط",
     "mediaMessageSentSuccessfully": "تم إرسال الرسالة الوسائط بنجاح",
     "failedToSendReaction": "فشل إرسال التفاعل",

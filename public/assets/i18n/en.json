@@ -393,7 +393,7 @@
     "tagDeletedSuccessfully": "Tag deleted successfully",
     "tagUpdatedSuccessfully": "Tag updated successfully",
     "failedToSendTextMessage": "Failed to send text message",
-    "textMessageSentSuccessfully": "Text message sent successfully",
+    "textMessageSentSuccessfully": "Message accepted by WhatsApp; delivery pending",
     "failedToSendMediaMessage": "Failed to send media message",
     "mediaMessageSentSuccessfully": "Media message sent successfully",
     "failedToSendReaction": "Failed to send reaction",
