@@ -26,7 +26,14 @@ jobs:
       # 3. Deploy files via rsync
       - name: Deploy to Hetzner via rsync
         run: |
-          rsync -avz --delete -e "ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no" ./ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/prog-gate-front-prod
+          rsync -avz \
+            --exclude '.git/' \
+            --exclude '.env' \
+            --exclude '.env.*' \
+            --exclude 'node_modules/' \
+            --exclude 'dist/' \
+            --exclude '.angular/' \
+            -e "ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no" ./ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/prog-gate-front-prod
       # 4. Run build commands on the server
       - name: Build Angular on server
         uses: appleboy/ssh-action@v1.0.3

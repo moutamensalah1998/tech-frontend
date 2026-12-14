@@ -8,7 +8,6 @@ import { selectAuthUser } from '../../../core/services/auth/ngrx/auth.selector';
 import { Role } from '../../../core/models/auth.types';
 import { DashboardNavigationItem } from './navigation.model';
 import { TranslatePipe } from '../../../core/pipes/translate.pipe';
-import { environment } from '../../../core/env/environment';
 import { NotificationBellComponent } from '../../../features/home/pages/team-inbox/components/notification-bell/notification-bell.component';
 
 
@@ -68,8 +67,8 @@ export class HomeBaseNavComponent implements OnInit, OnDestroy {
       ]
     },
     {
-      label: 'byokConnections.title',
-      route: ['/dashboard', 'ai-connections'],
+      label: 'navigation.aiStudio',
+      route: ['/dashboard', 'ai-studio'],
       requiredRoles: [Role.ADMINISTRATOR, Role.AUTOMATION_MANAGER]
     },
     {
@@ -127,9 +126,6 @@ export class HomeBaseNavComponent implements OnInit, OnDestroy {
 
   private updateVisibleNavItems(): void {
     this.visibleNavItems = this.navigationItems.filter(item => {
-      if (item.label === 'byokConnections.title' && !environment.byokConnectionsEnabled) {
-        return false;
-      }
       // All other tabs: use original role-based logic (unchanged)
       if (!item.requiredRoles || item.requiredRoles.length === 0) {
         return true;
