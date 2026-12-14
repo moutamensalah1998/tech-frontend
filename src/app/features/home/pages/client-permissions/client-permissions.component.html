@@ -1,7 +1,7 @@
 <main class="flex-1 py-4 sm:py-6 md:py-10 px-4 sm:px-6 md:px-10 max-w-full md:max-w-[1100px] bg-surface-secondary dark:bg-dark-surface-secondary text-text-primary dark:text-dark-text-primary">
   <div class="mb-6 sm:mb-8">
     <h1 class="text-2xl sm:text-[28px] font-semibold mb-2 text-text-primary dark:text-dark-text-primary">Client Permissions</h1>
-    <p class="text-text-secondary dark:text-dark-text-secondary text-sm">Control quotas and permissions for every customer account: messages, templates, broadcasts, contacts, AI auto-replies and account status</p>
+    <p class="text-text-secondary dark:text-dark-text-secondary text-sm">Control quotas and permissions for every customer account: messages, templates, broadcasts, contacts and account status</p>
   </div>
 
   <!-- Not Owner -->
@@ -53,10 +53,6 @@
             </h3>
             <span class="inline-block px-2.5 py-1 rounded-full text-xs font-semibold" [class]="statusClass(client)">
               {{ client.is_active ? 'Active' : 'Inactive' }}
-            </span>
-            <span *ngIf="client.ai_enabled"
-              class="inline-block px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400">
-              AI{{ client.auto_reply_enabled ? ' + Auto-Reply' : '' }}
             </span>
           </div>
           <p class="text-sm text-text-secondary dark:text-dark-text-secondary mt-1">
@@ -156,16 +152,6 @@
             <input type="checkbox" [(ngModel)]="draft.is_active" class="w-4 h-4 accent-green-600 cursor-pointer">
             <span class="text-sm text-text-primary dark:text-dark-text-primary font-medium">Account Active</span>
             <span class="text-xs text-text-secondary dark:text-dark-text-secondary">Allow the client to send messages</span>
-          </label>
-          <label class="flex items-center gap-3 cursor-pointer select-none">
-            <input type="checkbox" [(ngModel)]="draft.ai_enabled" class="w-4 h-4 accent-purple-600 cursor-pointer">
-            <span class="text-sm text-text-primary dark:text-dark-text-primary font-medium">AI Agent</span>
-            <span class="text-xs text-text-secondary dark:text-dark-text-secondary">Enable the AI assistant</span>
-          </label>
-          <label class="flex items-center gap-3 cursor-pointer select-none">
-            <input type="checkbox" [(ngModel)]="draft.auto_reply_enabled" class="w-4 h-4 accent-blue-600 cursor-pointer">
-            <span class="text-sm text-text-primary dark:text-dark-text-primary font-medium">AI Auto-Reply</span>
-            <span class="text-xs text-text-secondary dark:text-dark-text-secondary">Automatically reply to customers</span>
           </label>
         </div>
 

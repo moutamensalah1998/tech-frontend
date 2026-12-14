@@ -25,8 +25,6 @@ export interface ClientPermissions {
   csv_contact_limit: number | null;
   broadcast_recipient_limit: number | null;
   is_active: boolean;
-  ai_enabled: boolean;
-  auto_reply_enabled: boolean;
 }
 
 /** Editable draft for a single client. Limits are null = unlimited. */
@@ -36,8 +34,6 @@ export interface ClientPermissionsDraft {
   csv_contact_limit: number | null;
   broadcast_recipient_limit: number | null;
   is_active: boolean;
-  ai_enabled: boolean;
-  auto_reply_enabled: boolean;
 }
 
 @Component({
@@ -154,8 +150,6 @@ export class ClientPermissionsComponent implements OnInit, OnDestroy {
       csv_contact_limit: client.csv_contact_limit ?? null,
       broadcast_recipient_limit: client.broadcast_recipient_limit ?? null,
       is_active: client.is_active !== false,
-      ai_enabled: !!client.ai_enabled,
-      auto_reply_enabled: client.auto_reply_enabled !== false,
     };
   }
 
@@ -177,8 +171,6 @@ export class ClientPermissionsComponent implements OnInit, OnDestroy {
         csv_contact_limit: this.draft.csv_contact_limit,
         broadcast_recipient_limit: this.draft.broadcast_recipient_limit,
         is_active: this.draft.is_active,
-        ai_enabled: this.draft.ai_enabled,
-        auto_reply_enabled: this.draft.auto_reply_enabled,
       }
     ).pipe(takeUntil(this.destroy$)).subscribe({
       next: (res: any) => {

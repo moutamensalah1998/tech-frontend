@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, inject } from '@angular/core';
 import { RouterLink, Router, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
@@ -8,6 +8,7 @@ import { selectAuthUser } from '../../../core/services/auth/ngrx/auth.selector';
 import { Role } from '../../../core/models/auth.types';
 import { DashboardNavigationItem } from './navigation.model';
 import { TranslatePipe } from '../../../core/pipes/translate.pipe';
+import { environment } from '../../../core/env/environment';
 import { NotificationBellComponent } from '../../../features/home/pages/team-inbox/components/notification-bell/notification-bell.component';
 
 
@@ -67,12 +68,9 @@ export class HomeBaseNavComponent implements OnInit, OnDestroy {
       ]
     },
     {
-      label: 'navigation.aiSupport',
-      route: ['/dashboard', 'ai'],
-      requiredRoles: [
-        Role.ADMINISTRATOR,
-        Role.AUTOMATION_MANAGER
-      ]
+      label: 'byokConnections.title',
+      route: ['/dashboard', 'ai-connections'],
+      requiredRoles: [Role.ADMINISTRATOR, Role.AUTOMATION_MANAGER]
     },
     {
       label: 'navigation.userManagement',
@@ -101,19 +99,25 @@ export class HomeBaseNavComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.currentUser$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(user => {
-        if (user && user.roles) {
-          this.userRoles = user.roles.map((role: any) => role.role_name || role.name || role);
-          this.updateVisibleNavItems();
-        }
-        // Extract phone number and online status for connection indicator
-        if (user) {
-          this.phoneNumber = user.phone_number || user.phoneNumber || '';
-          this.isOnline = user.online_status === true;
-        }
-      });
+    // Load user roles
+    this.currentUser$.pipe(takeUntil(this.destroy$)).subscribe((user: any) => {
+      if (user && user.roles) {
+        // Extract role names handling both string and object formats
+        // Supports: role as string 'ADMINISTRATOR', or object {role_name: 'ADMINISTRATOR', name: 'ADMINISTRATOR'}
+        this.userRoles = user.roles.map((role: any) => {
+          if (typeof role === 'string') {
+            return role;
+          }
+          // Handle object format with role_name or name property (original format)
+          return role.role_name || role.name || role;
+        });
+      }
+      if (user) {
+        this.phoneNumber = user.phone_number || user.phoneNumber || '';
+        this.isOnline = user.online_status === true;
+      }
+      this.updateVisibleNavItems();
+    });
   }
 
   ngOnDestroy(): void {
@@ -123,12 +127,17 @@ export class HomeBaseNavComponent implements OnInit, OnDestroy {
 
   private updateVisibleNavItems(): void {
     this.visibleNavItems = this.navigationItems.filter(item => {
+      if (item.label === 'byokConnections.title' && !environment.byokConnectionsEnabled) {
+        return false;
+      }
+      // All other tabs: use original role-based logic (unchanged)
       if (!item.requiredRoles || item.requiredRoles.length === 0) {
         return true;
       }
-      return item.requiredRoles.some(requiredRole =>
-        this.userRoles.includes(requiredRole)
-      );
+      return item.requiredRoles.some(requiredRole => {
+        // requiredRole is a string from the Role enum, use directly
+        return this.userRoles.includes(requiredRole);
+      });
     });
   }
 
@@ -141,7 +150,7 @@ export class HomeBaseNavComponent implements OnInit, OnDestroy {
   }
 
   get isAdmin(): boolean {
-    return this.hasRole(Role.ADMINISTRATOR);
+    return this.userRoles.includes("ADMINISTRATOR") || this.userRoles.includes(Role.ADMINISTRATOR);
   }
 
   get canManageBroadcasts(): boolean {
