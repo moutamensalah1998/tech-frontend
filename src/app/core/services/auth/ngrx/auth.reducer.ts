@@ -37,7 +37,7 @@ export const authReducer = createReducer(
         ...state,
         response: token,
     })),
-    on(AuthActions.logout, () => {
+    on(AuthActions.logout, AuthActions.sessionExpired, () => {
         return initialState;
     }),
     on(AuthActions.setAuthUser, (state, { user }) => ({

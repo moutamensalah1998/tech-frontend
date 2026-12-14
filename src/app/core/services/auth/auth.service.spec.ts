@@ -1,5 +1,5 @@
 import { Store } from '@ngrx/store';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ApiService } from '../../api/api.service';
 import { AuthResponse } from '../../models/auth.types';
 import { AuthService } from './auth.service';
@@ -27,7 +27,7 @@ describe('AuthService', () => {
     }
 
     expect(api.post).toHaveBeenCalledTimes(5);
-    expect(api.post).toHaveBeenCalledWith('v1/auth/refresh', {});
+    expect(api.post).toHaveBeenCalledWith('v1/auth/refresh', {}, { retries: 0 });
   });
 
   it('does not retry login requests', () => {
@@ -53,5 +53,21 @@ describe('AuthService', () => {
     service.refreshToken().subscribe(result => expect(result.data?.access_token).toBe('new-token'));
 
     expect(api.post).toHaveBeenCalledTimes(4);
+  });
+
+  it('shares one in-flight refresh between concurrent callers', () => {
+    const response = new Subject<AuthResponse>();
+    api.post.and.returnValue(response);
+    const results: AuthResponse[] = [];
+
+    service.refreshToken().subscribe(value => results.push(value));
+    service.refreshToken().subscribe(value => results.push(value));
+    expect(api.post).toHaveBeenCalledTimes(1);
+
+    response.next({ success: true, data: { access_token: 'access-token', token_type: 'Bearer' } });
+    response.complete();
+    expect(results.length).toBe(2);
+    service.refreshToken().subscribe();
+    expect(api.post).toHaveBeenCalledTimes(2);
   });
 });

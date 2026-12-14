@@ -26,9 +26,7 @@ import { Router } from '@angular/router';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
-  private isRefreshing = false;
   private isAdminRefreshing = false;
-  private refreshTokenSubject = new BehaviorSubject<string | null>(null);
   private adminRefreshTokenSubject = new BehaviorSubject<string | null>(null);
 
   constructor(
@@ -113,44 +111,24 @@ export class AuthInterceptor implements HttpInterceptor {
     next: HttpHandler,
     originalError?: HttpErrorResponse
   ): Observable<HttpEvent<any>> {
-    if (!this.isRefreshing) {
-      this.isRefreshing = true;
-      this.refreshTokenSubject.next(null);
-
-      return this.authService.refreshToken().pipe(
-        switchMap((response: any) => {
-          const newToken = response?.data?.access_token;
-          if (!response || response.success === false || !newToken) {
-            return this.handleUnauthorizedError(originalError);
-          }
-
-          this.store.dispatch(
-            AuthActions.refreshTokenSuccess({
-              token: newToken,
-            })
-          );
-          this.refreshTokenSubject.next(newToken);
-
-          return next.handle(this.addToken(request, newToken)).pipe(
-            catchError((err: HttpErrorResponse) => {
-              return this.handleUnauthorizedError(err);
-            })
-          );
-        }),
-        catchError((err: any) => {
-          return this.handleUnauthorizedError(err);
-        }),
-        finalize(() => {
-          this.isRefreshing = false;
-        })
-      );
-    }
-
-    return this.refreshTokenSubject.pipe(
-      filter((token) => token !== null),
-      take(1),
-      switchMap((token) => {
-        return next.handle(this.addToken(request, token!));
+    return this.authService.refreshToken().pipe(
+      catchError((error: HttpErrorResponse) => {
+        if (error.status === 400 || error.status === 401) {
+          return this.handleUnauthorizedError(error);
+        }
+        return throwError(() => error);
+      }),
+      switchMap((response) => {
+        const newToken = response?.data?.access_token;
+        if (!response || response.success === false || !newToken) {
+          return throwError(() => originalError ?? new Error('Invalid refresh response'));
+        }
+        this.store.dispatch(AuthActions.refreshTokenSuccess({ token: newToken }));
+        return next.handle(this.addToken(request, newToken)).pipe(
+          catchError((error: HttpErrorResponse) =>
+            error.status === 401 ? this.handleUnauthorizedError(error) : throwError(() => error)
+          )
+        );
       })
     );
   }
@@ -217,7 +195,7 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   private handleUnauthorizedError(originalError?: any): Observable<never> {
-    this.store.dispatch(AuthActions.logout());
+    this.store.dispatch(AuthActions.sessionExpired());
     // Public pages (e.g. /invite/:token) must keep working for anonymous
     // visitors – a 401 from an incidental background request must not
     // redirect them to the sign-in page.

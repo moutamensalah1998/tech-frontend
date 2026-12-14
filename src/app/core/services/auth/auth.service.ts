@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { Observable } from 'rxjs';
-import { map, take } from 'rxjs/operators';
+import { Observable, defer } from 'rxjs';
+import { finalize, map, shareReplay, take } from 'rxjs/operators';
 import { ApiService } from '../../api/api.service';
 import {
   AuthResponse,
@@ -14,6 +14,7 @@ import { AuthState } from './ngrx/auth.reducer';
 })
 export class AuthService {
   private basePath = 'v1/auth';
+  private refreshInFlight: Observable<AuthResponse> | null = null;
   constructor(
     private apiService: ApiService,
     private store: Store<{ auth: AuthState }>
@@ -86,8 +87,15 @@ export class AuthService {
   }
 
   refreshToken(): Observable<AuthResponse> {
-    return this.apiService
-      .post<AuthResponse>(`${this.basePath}/refresh`, {});
+    if (!this.refreshInFlight) {
+      this.refreshInFlight = defer(() =>
+        this.apiService.post<AuthResponse>(`${this.basePath}/refresh`, {}, { retries: 0 })
+      ).pipe(
+        finalize(() => this.refreshInFlight = null),
+        shareReplay({ bufferSize: 1, refCount: false })
+      );
+    }
+    return this.refreshInFlight;
   }
 
   logout(): Observable<any> {
