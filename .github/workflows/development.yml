@@ -81,6 +81,6 @@ jobs:
           PORT="${SERVER_PORT:-22}"
           ssh -p "${PORT}" -o StrictHostKeyChecking=yes ${SERVER_USER}@${SERVER_HOST} 'bash -se' <<'REMOTE'
             set -euo pipefail
-            sudo systemctl restart nginx
+            sudo -n systemctl restart nginx
             systemctl is-active nginx
           REMOTE
