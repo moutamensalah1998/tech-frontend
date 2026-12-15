@@ -15,8 +15,8 @@ import {
   StudioAnalytics,
   StudioConversation,
   StudioProvider,
+  StudioProviderCapability,
   StudioProviderInput,
-  StudioProviderName,
 } from '../../services/ai-studio.service';
 import { TranslatePipe } from '../../../../core/pipes/translate.pipe';
 
@@ -79,14 +79,8 @@ export class AIStudioComponent implements OnInit {
     { id: 'activity', label: 'studio.sections.activity' },
     { id: 'settings', label: 'studio.sections.settings' },
   ];
-  readonly providerOptions: { id: StudioProviderName; label: string }[] = [
-    { id: 'openai', label: 'OpenAI' },
-    { id: 'anthropic', label: 'Anthropic' },
-    { id: 'gemini', label: 'Google Gemini' },
-    { id: 'deepseek', label: 'DeepSeek' },
-    { id: 'groq', label: 'Groq' },
-    { id: 'openrouter', label: 'OpenRouter' },
-  ];
+  providerOptions: StudioProviderCapability[] = [];
+  capabilitiesError = false;
 
   activeSection: StudioSection = 'overview';
   providers: StudioProvider[] = [];
@@ -119,21 +113,30 @@ export class AIStudioComponent implements OnInit {
   editingProviderId: string | null = null;
   providerModels: Record<string, string[]> = {};
   providerActionId = '';
+  providerSuccess = '';
+  providerFormError = '';
 
   agentDraft: StudioAgentInput = this.emptyAgent();
   agentTemplate: AgentTemplate = 'custom';
   editingAgentId: string | null = null;
   agentEditorOpen = false;
   agentActionId = '';
+  agentSuccess = '';
   trainingJson = '{}';
   businessInfoJson = '{}';
   behaviorJson = '{}';
   handoverJson = '{}';
   automationPermissionsJson = '{}';
+  aiAutoReplyEnabled = true;
+  transferToHumanOnUnsupported = false;
+  handoffEmployeeId = '';
+  handoffFallbackMessage = '';
   knowledgeKind: 'text' | 'faq' = 'text';
   knowledgeTitle = '';
   knowledgeContent = '';
   editingKnowledgeId: string | null = null;
+  knowledgeSuccess = '';
+  knowledgeFormError = '';
   selectedFile: File | null = null;
   messageDraft = '';
   conversationBusy = false;
@@ -162,6 +165,16 @@ export class AIStudioComponent implements OnInit {
     this.knowledgeLoaded = false;
     this.documentsLoaded = false;
     this.error = '';
+    this.service.providerCapabilities().subscribe({
+      next: result => {
+        this.providerOptions = result.items;
+        this.capabilitiesError = false;
+      },
+      error: () => {
+        this.providerOptions = [];
+        this.capabilitiesError = true;
+      },
+    });
     this.read(this.service.providers(), result => {
       this.providers = result.items;
       this.providersLoaded = true;
@@ -186,12 +199,13 @@ export class AIStudioComponent implements OnInit {
       this.loadDocuments(0);
     });
     this.loadKnowledge();
-    if (this.activeSection === 'analytics') this.loadAnalytics();
+    this.loadAnalytics();
     if (this.activeSection === 'activity') this.loadActivity();
   }
 
   loadAnalytics(): void {
     this.analyticsLoading = true;
+    this.analytics = null;
     this.service.analytics().subscribe({
       next: result => {
         this.analytics = result;
@@ -223,7 +237,7 @@ export class AIStudioComponent implements OnInit {
   selectSection(section: StudioSection): void {
     this.activeSection = section;
     if (section === 'training' || section === 'automation') this.syncEditorSelection();
-    if (section === 'analytics') this.loadAnalytics();
+    if (section === 'overview' || section === 'analytics') this.loadAnalytics();
     if (section === 'activity') this.loadActivity();
   }
 
@@ -237,6 +251,13 @@ export class AIStudioComponent implements OnInit {
 
   get selectedProvider(): StudioProvider | undefined {
     return this.providers.find(provider => provider.id === this.agentDraft.config.provider_id);
+  }
+
+  get embeddingUnsupported(): boolean {
+    const id = this.agentDraft.config.embedding_provider_id || this.agentDraft.config.provider_id;
+    const provider = this.providers.find(item => item.id === id);
+    const capability = this.providerOptions.find(item => item.id === provider?.provider);
+    return !!this.agentDraft.config.embedding_model?.trim() && capability?.embeddings === false;
   }
 
   get selectedFileTooLarge(): boolean {
@@ -256,11 +277,16 @@ export class AIStudioComponent implements OnInit {
   }
 
   startAgent(): void {
+    this.agentSuccess = '';
     this.editingAgentId = null;
     this.agentEditorOpen = true;
     this.agentDraft = this.emptyAgent();
     this.agentTemplate = 'custom';
     this.agentDraft.config.provider_id = this.providers[0]?.id ?? '';
+    this.aiAutoReplyEnabled = true;
+    this.transferToHumanOnUnsupported = false;
+    this.handoffEmployeeId = '';
+    this.handoffFallbackMessage = '';
     this.syncConfigEditors(this.agentDraft.config);
     this.activeSection = 'agents';
   }
@@ -278,6 +304,7 @@ export class AIStudioComponent implements OnInit {
   }
 
   editAgent(agent: StudioAgent): void {
+    this.agentSuccess = '';
     this.editingAgentId = agent.id;
     this.agentEditorOpen = true;
     this.agentDraft = {
@@ -286,6 +313,7 @@ export class AIStudioComponent implements OnInit {
       config: this.copyConfig(agent.config),
     };
     this.selectedAgentId = agent.id;
+    this.applyRuntimeControlsFromConfig(agent.config);
     this.syncConfigEditors(agent.config);
     this.loadVersions(agent.id);
     this.loadDocuments(0);
@@ -298,12 +326,23 @@ export class AIStudioComponent implements OnInit {
 
   saveAgent(): void {
     if (this.busy) return;
+    this.agentSuccess = '';
     try {
       this.agentDraft.config.training = this.parseObject(this.trainingJson);
       this.agentDraft.config.business_info = this.parseObject(this.businessInfoJson);
       this.agentDraft.config.behavior = this.parseObject(this.behaviorJson);
       this.agentDraft.config.handover = this.parseObject(this.handoverJson);
       this.agentDraft.config.automation_permissions = this.parseObject(this.automationPermissionsJson);
+      this.agentDraft.config.behavior = {
+        ...(this.agentDraft.config.behavior ?? {}),
+        ai_auto_reply_enabled: this.aiAutoReplyEnabled,
+      };
+      this.agentDraft.config.handover = {
+        ...(this.agentDraft.config.handover ?? {}),
+        transfer_to_human_when_unanswered: this.transferToHumanOnUnsupported,
+        employee_id: this.handoffEmployeeId.trim() || null,
+        fallback_message: this.handoffFallbackMessage.trim(),
+      };
     } catch {
       this.error = 'studio.errors.invalidJson';
       return;
@@ -312,30 +351,56 @@ export class AIStudioComponent implements OnInit {
       this.error = 'studio.errors.agentRequired';
       return;
     }
+    if (this.embeddingUnsupported) {
+      this.error = 'studio.embeddingUnsupported';
+      return;
+    }
     const id = this.editingAgentId ?? undefined;
-    this.run(this.service.saveAgent(this.agentDraft, id), agent => {
+    const input: StudioAgentInput = {
+      ...this.agentDraft,
+      config: {
+        ...this.agentDraft.config,
+        embedding_model: this.agentDraft.config.embedding_model?.trim() ? this.agentDraft.config.embedding_model : null,
+        embedding_provider_id: this.agentDraft.config.embedding_model?.trim()
+          ? this.agentDraft.config.embedding_provider_id || null : null,
+        avatar: this.agentDraft.config.avatar?.trim() ? this.agentDraft.config.avatar : null,
+      },
+    };
+    this.run(this.service.saveAgent(input, id), agent => {
       this.selectedAgentId = agent.id;
       this.agentDraft = { name: agent.name, active: agent.active, config: this.copyConfig(agent.config) };
       this.editingAgentId = agent.id;
       this.agentEditorOpen = true;
+      this.agentSuccess = 'studio.agentSaved';
+      this.applyRuntimeControlsFromConfig(agent.config);
       this.syncConfigEditors(agent.config);
       this.loadAgents();
       this.loadVersions(agent.id);
+    }, error => {
+      if (error instanceof HttpErrorResponse && error.status === 422) {
+        this.error = 'studio.errors.invalidAgent';
+      }
     });
   }
 
   setActivation(agent: StudioAgent, active: boolean): void {
+    if (this.busy) return;
+    this.agentSuccess = '';
     const input: StudioAgentInput = {
       name: agent.name,
       active,
       config: this.copyConfig(agent.config),
     };
-    this.run(this.service.saveAgent(input, agent.id), () => this.loadAgents());
+    this.run(this.service.saveAgent(input, agent.id), () => {
+      this.agentSuccess = active ? 'studio.agentActivated' : 'studio.agentDeactivated';
+      this.loadAgents();
+    });
   }
 
   removeAgent(agent: StudioAgent): void {
     if (!window.confirm(this.translations.translate('studio.confirmDeleteAgent'))) return;
     this.run(this.service.deleteAgent(agent.id), () => {
+      this.agentSuccess = 'studio.agentDeleted';
       this.agents = this.agents.filter(item => item.id !== agent.id);
       if (this.selectedAgentId === agent.id) {
         this.selectedAgentId = this.agents[0]?.id ?? '';
@@ -360,24 +425,41 @@ export class AIStudioComponent implements OnInit {
   }
 
   saveProvider(): void {
-    if (this.busy || !this.providerDraft.name.trim() || !this.providerDraft.key.trim()) return;
+    if (this.busy) return;
+    this.providerSuccess = '';
+    this.providerFormError = '';
+    this.error = '';
+    this.errorStatus = null;
+    if (!this.providerDraft.name.trim()) {
+      this.providerFormError = 'studio.providerNameRequired';
+      return;
+    }
+    if (!this.providerDraft.key.trim()) {
+      this.providerFormError = 'studio.providerKeyRequired';
+      return;
+    }
     const input = { ...this.providerDraft };
     const id = this.editingProviderId ?? undefined;
-    this.providerDraft.key = '';
     this.run(this.service.saveProvider(input, id), provider => {
       this.editingProviderId = null;
       this.providerDraft = { name: '', provider: 'openai', key: '' };
+      this.providerSuccess = 'studio.providerSaved';
       this.providers = [provider, ...this.providers.filter(item => item.id !== provider.id)];
       this.providersErrorStatus = null;
-    });
+    }, error => this.providerFormError = error instanceof HttpErrorResponse && error.status === 409
+      ? 'studio.providerInUse' : 'studio.providerSaveFailed');
   }
 
   editProvider(provider: StudioProvider): void {
+    this.providerSuccess = '';
+    this.providerFormError = '';
     this.editingProviderId = provider.id;
     this.providerDraft = { name: provider.name, provider: provider.provider, key: '' };
   }
 
   cancelProviderEdit(): void {
+    this.providerSuccess = '';
+    this.providerFormError = '';
     this.editingProviderId = null;
     this.providerDraft = { name: '', provider: 'openai', key: '' };
   }
@@ -405,6 +487,7 @@ export class AIStudioComponent implements OnInit {
   deleteProvider(provider: StudioProvider): void {
     if (!window.confirm(this.translations.translate('studio.confirmDeleteProvider'))) return;
     this.run(this.service.deleteProvider(provider.id), () => {
+      this.providerSuccess = 'studio.providerDeleted';
       this.providers = this.providers.filter(item => item.id !== provider.id);
       this.providerModels = { ...this.providerModels, [provider.id]: [] };
     });
@@ -428,15 +511,42 @@ export class AIStudioComponent implements OnInit {
   }
 
   saveKnowledge(): void {
-    if (!this.knowledgeTitle.trim() || !this.knowledgeContent.trim()) return;
+    if (this.busy) return;
+    this.knowledgeSuccess = '';
+    this.knowledgeFormError = '';
+    this.error = '';
+    this.errorStatus = null;
+    if (!this.knowledgeTitle.trim()) {
+      this.knowledgeFormError = 'studio.knowledgeTitleRequired';
+      return;
+    }
+    if (!this.knowledgeContent.trim()) {
+      this.knowledgeFormError = 'studio.knowledgeContentRequired';
+      return;
+    }
     const input = { kind: this.knowledgeKind, title: this.knowledgeTitle, content: this.knowledgeContent };
     this.run(this.service.saveKnowledge(input, this.editingKnowledgeId ?? undefined), () => {
       this.clearKnowledgeForm();
+      this.knowledgeSuccess = 'studio.knowledgeSaved';
       this.loadKnowledge(0);
+    }, error => {
+      this.error = '';
+      this.knowledgeFormError = 'studio.knowledgeSaveFailed';
+      if (error instanceof HttpErrorResponse && error.status === 422) {
+        this.knowledgeFormError = 'studio.knowledgeInvalid';
+        const body: unknown = error.error;
+        if (body && typeof body === 'object') {
+          const message = 'message' in body ? body.message : 'detail' in body ? body.detail : null;
+          if (message === 'Title must contain 1 to 200 characters') this.knowledgeFormError = 'studio.knowledgeTitleInvalid';
+          if (message === 'Content must contain 1 to 20000 characters') this.knowledgeFormError = 'studio.knowledgeContentInvalid';
+        }
+      }
     });
   }
 
   editKnowledge(item: AIKnowledge): void {
+    this.knowledgeSuccess = '';
+    this.knowledgeFormError = '';
     this.editingKnowledgeId = item.id;
     this.knowledgeKind = item.kind;
     this.knowledgeTitle = item.title;
@@ -448,6 +558,8 @@ export class AIStudioComponent implements OnInit {
     this.knowledgeKind = 'text';
     this.knowledgeTitle = '';
     this.knowledgeContent = '';
+    this.knowledgeFormError = '';
+    this.knowledgeSuccess = '';
   }
 
   removeKnowledge(item: AIKnowledge): void {
@@ -455,6 +567,7 @@ export class AIStudioComponent implements OnInit {
     this.run(this.service.deleteKnowledge(item.id), () => {
       this.knowledgeItems = this.knowledgeItems.filter(existing => existing.id !== item.id);
       if (this.editingKnowledgeId === item.id) this.clearKnowledgeForm();
+      this.knowledgeSuccess = 'studio.knowledgeDeleted';
     });
   }
 
@@ -534,6 +647,12 @@ export class AIStudioComponent implements OnInit {
       },
       error: error => {
         this.setError(error);
+        const body: unknown = error instanceof HttpErrorResponse ? error.error : null;
+        if (error instanceof HttpErrorResponse && error.status === 409 && body && typeof body === 'object'
+          && (('message' in body && body.message === 'No verified answer in assigned knowledge; human assistance is needed')
+            || ('detail' in body && body.detail === 'No verified answer in assigned knowledge; human assistance is needed'))) {
+          this.error = 'studio.insufficientKnowledge';
+        }
         this.conversationBusy = false;
       },
     });
@@ -639,9 +758,20 @@ export class AIStudioComponent implements OnInit {
     this.automationPermissionsJson = JSON.stringify(config.automation_permissions ?? {}, null, 2);
   }
 
+  private applyRuntimeControlsFromConfig(config: StudioAgentConfig): void {
+    const behavior = config.behavior ?? {};
+    const handover = config.handover ?? {};
+    this.aiAutoReplyEnabled = behavior['ai_auto_reply_enabled'] !== false;
+    this.transferToHumanOnUnsupported = handover['transfer_to_human_when_unanswered'] === true;
+    this.handoffEmployeeId = typeof handover['employee_id'] === 'string' ? handover['employee_id'] : '';
+    this.handoffFallbackMessage = typeof handover['fallback_message'] === 'string'
+      ? handover['fallback_message'] : '';
+  }
+
   private copyConfig(config: StudioAgentConfig): StudioAgentConfig {
     return {
       ...config,
+      strict_knowledge: config.strict_knowledge ?? true,
       knowledge_ids: [...(config.knowledge_ids ?? [])],
       document_ids: [...(config.document_ids ?? [])],
       training: { ...(config.training ?? {}) },
@@ -659,7 +789,9 @@ export class AIStudioComponent implements OnInit {
       config: {
         provider_id: '',
         model: '',
-        embedding_model: '',
+        embedding_model: null,
+        embedding_provider_id: null,
+        strict_knowledge: true,
         avatar: null,
         personality: '',
         language: '',

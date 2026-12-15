@@ -83,7 +83,7 @@ export class TranslationService {
     }
 
     const url = `/assets/i18n/${lang}.json`;
-    const obs$ = this.http.get<Translations>(url).pipe(
+    const obs$ = this.http.get<Translations>(url, { headers: { 'Cache-Control': 'no-cache' } }).pipe(
       tap(data => {
         this.translations[lang] = data || {};
         this.translationsLoaded$.next(lang); // notify listeners

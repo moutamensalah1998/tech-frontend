@@ -21,7 +21,7 @@
 
   <div *ngIf="error" class="notice notice-error" role="alert">
     <strong>{{ error | translate }}</strong>
-    <span *ngIf="errorStatus !== null"> (HTTP {{ errorStatus }})</span>
+    <span *ngIf="errorStatus !== null && errorStatus !== 0"> (HTTP {{ errorStatus }})</span>
     <span *ngIf="errorStatus === 404"> — {{ 'studio.errors.routeUnavailable' | translate }}</span>
   </div>
   <p *ngIf="loading" class="notice" role="status">{{ 'studio.loading' | translate }}</p>
@@ -33,34 +33,34 @@
           <h2>{{ 'studio.sections.overview' | translate }}</h2>
           <p>{{ 'studio.overviewDescription' | translate }}</p>
         </div>
-        <span class="status-pill" [class.status-error]="agentsErrorStatus !== null || providersErrorStatus !== null">
-          {{ !agentsLoaded || !providersLoaded ? ('studio.loading' | translate) :
-             agentsErrorStatus !== null || providersErrorStatus !== null ? ('studio.apiUnavailable' | translate) :
+        <span class="status-pill" [class.status-error]="analyticsErrorStatus !== null">
+          {{ analyticsLoading ? ('studio.loading' | translate) :
+             analyticsErrorStatus !== null ? ('studio.apiUnavailable' | translate) :
              ('studio.apiConnected' | translate) }}
         </span>
       </div>
       <div class="summary-grid">
         <article class="summary-card">
           <span>{{ 'studio.overview.agents' | translate }}</span>
-          <strong *ngIf="agentsLoaded && agentsErrorStatus === null; else agentCountUnavailable">{{ agents.length }}</strong>
+          <strong *ngIf="analytics as metrics; else agentCountUnavailable">{{ metrics.agents.total }}</strong>
           <ng-template #agentCountUnavailable><strong>—</strong></ng-template>
           <small>{{ 'studio.overview.agentsHint' | translate }}</small>
         </article>
         <article class="summary-card">
           <span>{{ 'studio.overview.providers' | translate }}</span>
-          <strong *ngIf="providersLoaded && providersErrorStatus === null; else providerCountUnavailable">{{ providers.length }}</strong>
+          <strong *ngIf="analytics as metrics; else providerCountUnavailable">{{ metrics.providers.total }}</strong>
           <ng-template #providerCountUnavailable><strong>—</strong></ng-template>
-          <small>{{ 'studio.overview.verifiedProviders' | translate }}: {{ verifiedProviders.length }}</small>
+          <small>{{ 'studio.overview.verifiedProviders' | translate }}: {{ analytics?.providers?.verified ?? '—' }}</small>
         </article>
         <article class="summary-card">
           <span>{{ 'studio.overview.knowledge' | translate }}</span>
-          <strong *ngIf="knowledgeLoaded && knowledgeErrorStatus === null; else knowledgeCountUnavailable">{{ knowledgeItems.length }}</strong>
+          <strong *ngIf="analytics as metrics; else knowledgeCountUnavailable">{{ metrics.knowledge.total }}</strong>
           <ng-template #knowledgeCountUnavailable><strong>—</strong></ng-template>
           <small>{{ 'studio.overview.knowledgeHint' | translate }}</small>
         </article>
         <article class="summary-card">
           <span>{{ 'studio.overview.documents' | translate }}</span>
-          <strong *ngIf="documentsLoaded && documentsErrorStatus === null; else documentCountUnavailable">{{ documents.length }}</strong>
+          <strong *ngIf="analytics as metrics; else documentCountUnavailable">{{ metrics.documents.total }}</strong>
           <ng-template #documentCountUnavailable><strong>—</strong></ng-template>
           <small>{{ 'studio.overview.documentsHint' | translate }}</small>
         </article>
@@ -89,6 +89,7 @@
         {{ 'studio.errors.agentList' | translate }} (HTTP {{ agentsErrorStatus }})
         <span *ngIf="agentsErrorStatus === 404"> — {{ 'studio.errors.routeUnavailable' | translate }}</span>
       </div>
+      <p *ngIf="agentSuccess" class="notice notice-success" role="status">{{ agentSuccess | translate }}</p>
       <p *ngIf="agentsErrorStatus === null && !agents.length && !loading" class="empty-state">
         {{ 'studio.emptyAgents' | translate }}
       </p>
@@ -167,12 +168,45 @@
             {{ 'studio.loadModels' | translate }}
           </button>
           <label>
+            {{ 'studio.embeddingProvider' | translate }}
+            <select name="embedding-provider" [(ngModel)]="agentDraft.config.embedding_provider_id">
+              <option [ngValue]="null">{{ 'studio.useChatProvider' | translate }}</option>
+              <option *ngFor="let provider of providers" [value]="provider.id">
+                {{ provider.name }} — {{ provider.provider }}{{ provider.verified ? '' : ' · ' + ('studio.unverified' | translate) }}
+              </option>
+            </select>
+          </label>
+          <label>
             {{ 'studio.embeddingModel' | translate }}
             <input name="embedding-model" [(ngModel)]="agentDraft.config.embedding_model" maxlength="256" />
+            <span *ngIf="embeddingUnsupported" class="notice notice-error">{{ 'studio.embeddingUnsupported' | translate }}</span>
           </label>
           <label class="inline-field">
             <input name="agent-active" type="checkbox" [(ngModel)]="agentDraft.active" />
             {{ 'studio.activateAfterSave' | translate }}
+          </label>
+          <label class="inline-field">
+            <input name="strict-knowledge" type="checkbox" [(ngModel)]="agentDraft.config.strict_knowledge" />
+            {{ 'studio.strictKnowledge' | translate }}
+          </label>
+        </div>
+        <p class="notice notice-warning">{{ 'studio.strictKnowledgeLimit' | translate }}</p>
+        <div class="form-grid">
+          <label class="inline-field">
+            <input name="agent-ai-auto-reply" type="checkbox" [(ngModel)]="aiAutoReplyEnabled" />
+            {{ 'studio.aiAutoReplyEnabled' | translate }}
+          </label>
+          <label class="inline-field">
+            <input name="agent-transfer-human" type="checkbox" [(ngModel)]="transferToHumanOnUnsupported" />
+            {{ 'studio.transferToHuman' | translate }}
+          </label>
+          <label>
+            {{ 'studio.handoffEmployeeId' | translate }}
+            <input name="handoff-employee-id" [(ngModel)]="handoffEmployeeId" maxlength="64" />
+          </label>
+          <label>
+            {{ 'studio.handoffFallback' | translate }}
+            <input name="handoff-fallback" [(ngModel)]="handoffFallbackMessage" maxlength="4000" />
           </label>
         </div>
         <div class="form-grid">
@@ -235,7 +269,7 @@
           <button class="button button-primary" type="submit" [disabled]="busy">
             {{ 'studio.saveAgent' | translate }}
           </button>
-          <button class="button button-secondary" type="button" (click)="cancelAgent()">
+          <button class="button button-secondary" type="button" (click)="cancelAgent()" [disabled]="busy">
             {{ 'studio.cancel' | translate }}
           </button>
         </div>
@@ -277,7 +311,7 @@
           <div class="card-heading"><h3>{{ item.title }}</h3><span class="status-pill">{{ item.kind }}</span></div>
           <p class="content-preview">{{ item.content }}</p>
           <div class="button-row">
-            <button type="button" class="button button-secondary" (click)="editKnowledge(item)">{{ 'studio.edit' | translate }}</button>
+            <button type="button" class="button button-secondary" (click)="editKnowledge(item)" [disabled]="busy">{{ 'studio.edit' | translate }}</button>
             <button type="button" class="button button-danger" (click)="removeKnowledge(item)" [disabled]="busy">{{ 'studio.delete' | translate }}</button>
           </div>
         </article>
@@ -291,19 +325,23 @@
       <p *ngIf="knowledgeLoaded && knowledgeErrorStatus === null && !knowledgeItems.length" class="empty-state">{{ 'studio.emptyKnowledge' | translate }}</p>
       <form class="editor-card" (ngSubmit)="saveKnowledge()">
         <h3>{{ (editingKnowledgeId ? 'studio.editSource' : 'studio.addSource') | translate }}</h3>
+        <p *ngIf="knowledgeSuccess" class="notice notice-success" role="status">{{ knowledgeSuccess | translate }}</p>
+        <p *ngIf="knowledgeFormError" class="notice notice-error" role="alert">
+          {{ knowledgeFormError | translate }}<span *ngIf="errorStatus !== null && errorStatus !== 0"> (HTTP {{ errorStatus }})</span>
+        </p>
         <div class="form-grid">
           <label>{{ 'studio.sourceType' | translate }}
-            <select name="knowledge-kind" [(ngModel)]="knowledgeKind">
+            <select name="knowledge-kind" [(ngModel)]="knowledgeKind" [disabled]="busy">
               <option value="text">{{ 'studio.textSource' | translate }}</option>
               <option value="faq">{{ 'studio.faqSource' | translate }}</option>
             </select>
           </label>
-          <label>{{ 'studio.sourceTitle' | translate }}<input name="knowledge-title" [(ngModel)]="knowledgeTitle" maxlength="200" required /></label>
+          <label>{{ 'studio.sourceTitle' | translate }}<input name="knowledge-title" [(ngModel)]="knowledgeTitle" maxlength="200" required [disabled]="busy" /></label>
         </div>
-        <label>{{ 'studio.sourceContent' | translate }}<textarea name="knowledge-content" [(ngModel)]="knowledgeContent" rows="7" maxlength="20000" required></textarea></label>
+        <label>{{ 'studio.sourceContent' | translate }}<textarea name="knowledge-content" [(ngModel)]="knowledgeContent" rows="7" maxlength="20000" required [disabled]="busy"></textarea></label>
         <div class="button-row">
-          <button type="submit" class="button button-primary" [disabled]="busy">{{ 'studio.saveSource' | translate }}</button>
-          <button type="button" class="button button-secondary" *ngIf="editingKnowledgeId" (click)="clearKnowledgeForm()">{{ 'studio.cancel' | translate }}</button>
+          <button type="submit" class="button button-primary" [disabled]="busy">{{ (busy ? 'studio.savingSource' : 'studio.saveSource') | translate }}</button>
+          <button type="button" class="button button-secondary" *ngIf="editingKnowledgeId" (click)="clearKnowledgeForm()" [disabled]="busy">{{ 'studio.cancel' | translate }}</button>
         </div>
       </form>
       <section class="editor-card">
@@ -370,6 +408,7 @@
       </label>
       <div *ngIf="selectedAgent" class="editor-card">
         <p class="notice notice-info">{{ 'studio.trainingNotice' | translate }}</p>
+        <p *ngIf="agentSuccess" class="notice notice-success" role="status">{{ agentSuccess | translate }}</p>
         <label>{{ 'studio.instructions' | translate }}
           <textarea name="training-instructions" [(ngModel)]="agentDraft.config.system_instructions" rows="8" maxlength="6000"></textarea>
         </label>
@@ -420,22 +459,27 @@
       <form class="editor-card" (ngSubmit)="saveProvider()">
         <h3>{{ (editingProviderId ? 'studio.replaceProvider' : 'studio.addProvider') | translate }}</h3>
         <p class="muted">{{ editingProviderId ? ('studio.replaceProviderNotice' | translate) : ('studio.providerKeyNotice' | translate) }}</p>
+        <p *ngIf="providerSuccess" class="notice notice-success" role="status">{{ providerSuccess | translate }}</p>
+        <p *ngIf="capabilitiesError" class="notice notice-error" role="alert">{{ 'studio.capabilitiesUnavailable' | translate }}</p>
+        <p *ngIf="providerFormError" class="notice notice-error" role="alert">
+          {{ providerFormError | translate }}<span *ngIf="errorStatus !== null && errorStatus !== 0"> (HTTP {{ errorStatus }})</span>
+        </p>
         <div class="form-grid">
-          <label>{{ 'studio.providerName' | translate }}<input name="provider-name" [(ngModel)]="providerDraft.name" maxlength="100" required /></label>
+          <label>{{ 'studio.providerName' | translate }}<input name="provider-name" [(ngModel)]="providerDraft.name" maxlength="100" required [disabled]="busy" /></label>
           <label>{{ 'studio.providerType' | translate }}
-            <select name="provider-type" [(ngModel)]="providerDraft.provider">
+            <select name="provider-type" [(ngModel)]="providerDraft.provider" [disabled]="busy || !providerOptions.length">
               <option *ngFor="let option of providerOptions" [value]="option.id">{{ option.label }}</option>
             </select>
           </label>
           <label class="wide-field">{{ 'studio.apiKey' | translate }}
-            <input name="provider-key" type="password" [(ngModel)]="providerDraft.key" autocomplete="new-password" maxlength="4096" required />
+            <input name="provider-key" type="password" [(ngModel)]="providerDraft.key" autocomplete="new-password" maxlength="4096" required [disabled]="busy" />
           </label>
         </div>
         <div class="button-row">
-          <button type="submit" class="button button-primary" [disabled]="busy || !providerDraft.name.trim() || !providerDraft.key.trim()">
-            {{ 'studio.saveProvider' | translate }}
+          <button type="submit" class="button button-primary" [disabled]="busy || !providerOptions.length">
+            {{ (busy ? 'studio.savingProvider' : 'studio.saveProvider') | translate }}
           </button>
-          <button type="button" class="button button-secondary" *ngIf="editingProviderId" (click)="cancelProviderEdit()">
+          <button type="button" class="button button-secondary" *ngIf="editingProviderId" (click)="cancelProviderEdit()" [disabled]="busy">
             {{ 'studio.cancel' | translate }}
           </button>
         </div>
@@ -471,6 +515,10 @@
           <article *ngFor="let message of currentConversation.messages" class="message" [class.message-user]="message.role === 'user'">
             <strong>{{ message.role === 'assistant' ? ('studio.assistant' | translate) : ('studio.you' | translate) }}</strong>
             <p>{{ message.content }}</p>
+            <p *ngIf="message.grounded">{{ 'studio.exactSourceVerified' | translate }}</p>
+            <ul class="source-list" *ngIf="message.knowledge_sources?.length">
+              <li *ngFor="let source of message.knowledge_sources">{{ source.title }}</li>
+            </ul>
             <ul class="source-list" *ngIf="message.sources?.length">
               <li *ngFor="let source of message.sources">
                 {{ source.filename }} · {{ 'studio.sourceChunk' | translate }} {{ source.chunk_index + 1 }}
@@ -506,6 +554,7 @@
         </select>
       </label>
       <div *ngIf="selectedAgent" class="editor-card">
+        <p *ngIf="agentSuccess" class="notice notice-success" role="status">{{ agentSuccess | translate }}</p>
         <label>{{ 'studio.behavior' | translate }}<textarea name="automation-behavior" [(ngModel)]="behaviorJson" rows="7"></textarea></label>
         <label>{{ 'studio.handover' | translate }}<textarea name="automation-handover" [(ngModel)]="handoverJson" rows="7"></textarea></label>
         <label>{{ 'studio.automationPermissions' | translate }}<textarea name="automation-permissions" [(ngModel)]="automationPermissionsJson" rows="7"></textarea></label>

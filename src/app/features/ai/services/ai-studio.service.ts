@@ -3,7 +3,16 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../core/env/environment';
 
-export type StudioProviderName = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'groq' | 'openrouter';
+export type StudioProviderName = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'groq' | 'openrouter' | 'mistral';
+
+export interface StudioProviderCapability {
+  id: StudioProviderName;
+  label: string;
+  chat: boolean;
+  embeddings: boolean;
+  streaming: boolean;
+  automatic_retries: boolean;
+}
 
 export interface AIKnowledge {
   id: string;
@@ -57,6 +66,8 @@ export interface StudioAgentConfig {
   provider_id: string;
   model: string;
   embedding_model?: string | null;
+  embedding_provider_id?: string | null;
+  strict_knowledge?: boolean;
   personality?: string;
   language?: string;
   tone?: string;
@@ -94,7 +105,10 @@ export interface StudioAgentVersion {
 export interface StudioConversation {
   id: string;
   agent_id: string;
-  messages: { role: 'user' | 'assistant'; content: string; sources?: StudioSource[] }[];
+  messages: {
+    role: 'user' | 'assistant'; content: string; sources?: StudioSource[];
+    knowledge_sources?: { id: string; title: string }[]; grounded?: boolean;
+  }[];
   created_at?: string;
 }
 
@@ -113,6 +127,7 @@ export interface StudioAgentInput {
 export interface StudioAnalytics {
   agents: { total: number; active: number };
   providers: { total: number; verified: number };
+  knowledge: { total: number };
   playground: {
     conversations: number;
     requests: number;
@@ -154,6 +169,10 @@ export class AIStudioService {
   private readonly documentsUrl = `${environment.apiUrl.replace(/\/+$/, '')}/v1/ai-studio/documents`;
 
   constructor(private readonly http: HttpClient) {}
+
+  providerCapabilities(): Observable<{ items: StudioProviderCapability[] }> {
+    return this.http.get<{ items: StudioProviderCapability[] }>(`${this.url}/provider-capabilities`);
+  }
 
   providers(): Observable<{ items: StudioProvider[] }> {
     return this.http.get<{ items: StudioProvider[] }>(`${this.url}/providers`);

@@ -320,6 +320,12 @@ h3 {
   background: #f1f5ff;
 }
 
+.notice-success {
+  border-color: #b7dfc3;
+  color: #176232;
+  background: #effaf2;
+}
+
 .notice-warning {
   border-color: #f4dfaa;
   background: #fff9e9;
