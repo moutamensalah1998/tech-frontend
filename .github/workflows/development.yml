@@ -17,44 +17,70 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      # 2. Install sshpass
-      - name: Install sshpass
-        run: sudo apt-get update && sudo apt-get install -y sshpass
-
-      # 3. Deploy files via rsync using password
-      - name: Deploy to Hetzner via rsync
+      # 2. Configure SSH key
+      - name: Configure SSH key
         env:
-          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
         run: |
-          sshpass -e rsync -avz \
+          set -euo pipefail
+          test -n "${SERVER_HOST}"
+          test -n "${SERVER_USER}"
+          test -n "${SERVER_SSH_PRIVATE_KEY}"
+          PORT="${SERVER_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${SERVER_SSH_PRIVATE_KEY}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "${PORT}" -H "${SERVER_HOST}" >> ~/.ssh/known_hosts
+
+      # 3. Deploy files via rsync
+      - name: Deploy to server via rsync
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+        run: |
+          set -euo pipefail
+          PORT="${SERVER_PORT:-22}"
+          rsync -avz \
             --exclude '.git/' \
             --exclude '.env' \
             --exclude '.env.*' \
             --exclude 'node_modules/' \
             --exclude 'dist/' \
             --exclude '.angular/' \
-            -e "ssh -o StrictHostKeyChecking=no" \
-            ./ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/proggate-code/tech-frontend
+            -e "ssh -p ${PORT} -o StrictHostKeyChecking=yes" \
+            ./ ${SERVER_USER}@${SERVER_HOST}:/opt/proggate-code/tech-frontend
 
       # 4. Run build commands on the server
       - name: Build Angular on server
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          password: ${{ secrets.SERVER_PASSWORD }}
-          script: |
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+        run: |
+          set -euo pipefail
+          PORT="${SERVER_PORT:-22}"
+          ssh -p "${PORT}" -o StrictHostKeyChecking=yes ${SERVER_USER}@${SERVER_HOST} 'bash -se' <<'REMOTE'
+            set -euo pipefail
             cd /opt/proggate-code/tech-frontend
             npm install
             npm run build -- --configuration production
+          REMOTE
 
       # 5. Restart nginx
       - name: Restart nginx
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          password: ${{ secrets.SERVER_PASSWORD }}
-          script: |
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+        run: |
+          set -euo pipefail
+          PORT="${SERVER_PORT:-22}"
+          ssh -p "${PORT}" -o StrictHostKeyChecking=yes ${SERVER_USER}@${SERVER_HOST} 'bash -se' <<'REMOTE'
+            set -euo pipefail
             sudo systemctl restart nginx
-            sudo systemctl status nginx --no-pager
+            systemctl is-active nginx
+          REMOTE
