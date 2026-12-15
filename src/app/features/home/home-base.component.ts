@@ -21,6 +21,7 @@ export class HomeBaseComponent implements OnDestroy, OnInit {
   private notificationSound = new Audio('/assets/tech-gate-noti.mp3');
   private destroy$ = new Subject<void>();
   showWelcomeMessage = true;
+  allowNaturalPageScroll = false;
 
   constructor(private router: Router, private store: Store, private socketService: SocketService, private conversationState: ConversationStateService
   ) {
@@ -54,12 +55,18 @@ export class HomeBaseComponent implements OnDestroy, OnInit {
       )
       .subscribe((event: NavigationEnd) => {
         this.showWelcomeMessage = event.urlAfterRedirects === '/' || event.urlAfterRedirects === '/dashboard';
+        this.allowNaturalPageScroll = this.isAiStudioRoute(event.urlAfterRedirects);
       });
   }
 
 
   ngOnInit() {
     this.store.dispatch(ProfileSettings.getBusinessProfile());
+    this.allowNaturalPageScroll = this.isAiStudioRoute(this.router.url);
+  }
+
+  private isAiStudioRoute(url: string): boolean {
+    return url === '/dashboard/ai-studio' || url.startsWith('/dashboard/ai-studio?');
   }
 
   ngOnDestroy() {

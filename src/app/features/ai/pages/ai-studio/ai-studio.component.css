@@ -415,8 +415,6 @@ input[type="checkbox"] {
 
 fieldset {
   min-width: 0;
-  max-height: 18rem;
-  overflow: auto;
   padding: 0.75rem;
   border: 1px solid #dfe4ec;
   border-radius: 0.65rem;
@@ -524,8 +522,6 @@ legend {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  max-height: min(55vh, 36rem);
-  overflow: auto;
   padding: 0.5rem 0;
 }
 
