@@ -211,18 +211,20 @@ export class TeamInboxComponent implements OnInit, OnDestroy {
         
         // Add message with deduplication check
         this.store.dispatch(addLocalMessage({ message: msg.message }));
-        
-        this.store.dispatch(
-          updateConversationExpiration({
-            conversationId: msg.conversation_id,
-            expirationTime: '24:00:00',
-            isExpired: false,
-            isFromContact: msg.is_from_contact,
-          })
-        );
-        this.reset_counter++;
-        this.expiryTime = '24:00:00';
-        this.is_expired = false;
+
+        if (msg.is_from_contact) {
+          this.store.dispatch(
+            updateConversationExpiration({
+              conversationId: msg.conversation_id,
+              expirationTime: '24:00:00',
+              isExpired: false,
+              isFromContact: true,
+            })
+          );
+          this.reset_counter++;
+          this.expiryTime = '24:00:00';
+          this.is_expired = false;
+        }
       });
 
     this.socketService
