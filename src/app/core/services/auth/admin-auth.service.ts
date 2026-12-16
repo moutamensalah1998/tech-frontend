@@ -95,5 +95,13 @@ export class AdminAuthService {
   resetRefreshAttempts(): void {
     this.refreshAttempts = 0;
   }
+
+  createWorkspaceToken(clientId?: string | null): Observable<AdminAuthResponse> {
+    return this.apiService.post<AdminAuthResponse>(
+      `${this.basePath}/workspace-token`,
+      { client_id: clientId || null },
+      { retries: 0 }
+    );
+  }
 }
 

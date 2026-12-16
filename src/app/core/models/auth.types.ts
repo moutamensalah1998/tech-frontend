@@ -18,7 +18,7 @@ export interface AuthResponse {
 export interface LoginCredentials {
   email: string;
   password: string;
-  client_id: string;
+  client_id?: string | null;
 }
 
 export interface AdminLoginCredentials {

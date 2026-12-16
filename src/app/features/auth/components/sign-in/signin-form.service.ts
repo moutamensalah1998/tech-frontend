@@ -14,7 +14,7 @@ export class SignInFormService {
                 Validators.minLength(8),
                 Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/)
             ]],
-            client_id: ['', [Validators.required, Validators.pattern(/^[0-9]+$/)]],
+            client_id: ['', [Validators.pattern(/^[0-9]+$/)]],
             remember_me: [false] 
         });
         return form;

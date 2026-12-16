@@ -161,7 +161,7 @@
                       d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V4a2 2 0 114 0v2m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
                   </svg>
                 </div>
-                <input formControlName="client_id" type="text" required autocomplete="client_id"
+                <input formControlName="client_id" type="text" autocomplete="client_id"
                   [placeholder]="'auth.signIn.clientIdPlaceholder' | translate" minlength="3"
                   maxlength="5"
                   class="w-full ps-9 pe-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-300 transform focus:scale-[1.01]"
@@ -206,11 +206,6 @@
                 class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors duration-300 hover:underline"
                 (click)="openForgot(); $event.preventDefault()">
                 {{ 'auth.signIn.forgotPassword' | translate }}
-              </a>
-              <a
-                routerLink="/admin-login"
-                class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors duration-300 hover:underline">
-                Super Admin? Use Admin Login
               </a>
               <app-forgot-password-dialog *ngIf="showForgot" (close)="closeForgot()"></app-forgot-password-dialog>
             </div>

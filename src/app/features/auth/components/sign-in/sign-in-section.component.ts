@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule, FormControl, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, NavigationEnd, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Observable, Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
@@ -21,7 +21,6 @@ import { TranslatePipe } from '../../../../core/pipes/translate.pipe';
     ReactiveFormsModule,
     CommonModule,
     NgIf,
-    RouterLink,
     ForgotPasswordDialogComponent,
     TranslatePipe
   ],
@@ -100,7 +99,7 @@ export class SignInSectionComponent implements OnInit, OnDestroy {
     }
 
     const { email, password, client_id } = this.loginForm.value;
-    this.store.dispatch(login({ email, password, client_id }));
+    this.store.dispatch(login({ email, password, client_id: client_id ? String(client_id) : null }));
   }
 
   openForgot(): void {

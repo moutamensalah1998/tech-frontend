@@ -5,6 +5,7 @@ import { Store } from '@ngrx/store';
 import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import * as WhatsappIntegrationActions from '../../../core/services/whatsapp-integration/ngrx/whatsapp-integration.actions';
+import * as AuthActions from '../../../core/services/auth/ngrx/auth.action';
 import {
   selectIsSigningUp,
   selectIsConnected,
@@ -13,6 +14,9 @@ import {
 } from '../../../core/services/whatsapp-integration/ngrx/whatsapp-integration.selectors';
 import { MetaSdkService } from '../../../core/services/meta/meta-sdk.service';
 import { ApiService } from '../../../core/api/api.service';
+import { Router } from '@angular/router';
+import { AdminAuthService } from '../../../core/services/auth/admin-auth.service';
+import { UserService } from '../../../core/services/auth/user.service';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -22,6 +26,10 @@ import { ApiService } from '../../../core/api/api.service';
   styleUrls: ['./admin-dashboard.component.css']
 })
 export class AdminDashboardComponent implements OnInit, OnDestroy {
+  private static readonly OWNER_PHONE_NORMALIZED = '966501229022';
+  private static readonly OWNER_BUSINESS_NAME = 'مؤسسة بوابة البرمجة';
+  private static readonly SELECTED_WORKSPACE_KEY = 'superAdminSelectedWorkspaceId';
+
   isSigningUpWhatsApp$: Observable<boolean>;
   isConnectedWhatsApp$: Observable<boolean>;
   whatsappError$: Observable<any>;
@@ -36,6 +44,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   clientLoadError: string | null = null;
   creatingClient = false;
   connectingError: string | null = null;
+  openingWorkspace = false;
+  workspaceOpenError: string | null = null;
 
   // Expose window for template access
   get isHttpsOrLocalhost(): boolean {
@@ -51,7 +61,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   constructor(
     private store: Store,
     private metaSdkService: MetaSdkService,
-    private apiService: ApiService
+    private apiService: ApiService,
+    private adminAuthService: AdminAuthService,
+    private userService: UserService,
+    private router: Router
   ) {
     this.isSigningUpWhatsApp$ = this.store.select(selectIsSigningUp);
     this.isConnectedWhatsApp$ = this.store.select(selectIsConnected);
@@ -95,6 +108,38 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     );
   }
 
+  openWorkspace(): void {
+    if (!this.selectedClientId || this.openingWorkspace) {
+      return;
+    }
+    this.openingWorkspace = true;
+    this.workspaceOpenError = null;
+
+    this.adminAuthService.createWorkspaceToken(this.selectedClientId).pipe(
+      takeUntil(this.destroy$)
+    ).subscribe({
+      next: (res) => {
+        this.openingWorkspace = false;
+        const token = res?.data?.access_token;
+        if (!token) {
+          this.workspaceOpenError = 'Failed to open workspace session.';
+          return;
+        }
+        localStorage.setItem(
+          AdminDashboardComponent.SELECTED_WORKSPACE_KEY,
+          this.selectedClientId as string
+        );
+        this.store.dispatch(AuthActions.loginSuccess({ token }));
+        this.userService.loadAndSetUser();
+        this.router.navigate(['/dashboard/team-inbox'], { replaceUrl: true });
+      },
+      error: (err) => {
+        this.openingWorkspace = false;
+        this.workspaceOpenError = err?.error?.message || 'Failed to open selected workspace.';
+      }
+    });
+  }
+
   private loadClientWorkspaces(): void {
     this.clientLoadError = null;
     this.apiService.get<any>('v1/admin/permissions/clients').pipe(
@@ -102,9 +147,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (res) => {
         this.clients = res?.data?.items || [];
-        if (!this.selectedClientId && this.clients.length > 0) {
-          this.selectedClientId = this.clients[0].client_id;
-        }
+        this.selectedClientId = this.resolveDefaultWorkspaceId(this.clients);
       },
       error: (err) => {
         this.clientLoadError = err?.error?.message || 'Failed to load tenant workspaces.';
@@ -129,6 +172,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         if (newClient?.client_id) {
           this.clients = [newClient, ...this.clients];
           this.selectedClientId = newClient.client_id;
+          localStorage.setItem(
+            AdminDashboardComponent.SELECTED_WORKSPACE_KEY,
+            newClient.client_id
+          );
         } else {
           this.loadClientWorkspaces();
         }
@@ -150,6 +197,52 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const name = client.business_name || 'Unconfigured workspace';
     const phone = client.phone_number ? ` • ${client.phone_number}` : '';
     return `${number} • ${name}${phone}`;
+  }
+
+  onWorkspaceChange(clientId: string | null): void {
+    this.selectedClientId = clientId;
+    if (clientId) {
+      localStorage.setItem(AdminDashboardComponent.SELECTED_WORKSPACE_KEY, clientId);
+    } else {
+      localStorage.removeItem(AdminDashboardComponent.SELECTED_WORKSPACE_KEY);
+    }
+  }
+
+  private resolveDefaultWorkspaceId(
+    items: Array<{
+      client_id: string;
+      client_number?: number;
+      business_name?: string;
+      phone_number?: string;
+    }>
+  ): string | null {
+    if (!items.length) {
+      return null;
+    }
+
+    const persisted = localStorage.getItem(AdminDashboardComponent.SELECTED_WORKSPACE_KEY);
+    if (persisted && items.some(item => item.client_id === persisted)) {
+      return persisted;
+    }
+
+    const ownerWorkspace = items.find(item => {
+      const normalized = (item.phone_number || '').replace(/\D/g, '');
+      const businessName = (item.business_name || '').toLowerCase();
+      return (
+        normalized === AdminDashboardComponent.OWNER_PHONE_NORMALIZED ||
+        businessName.includes(AdminDashboardComponent.OWNER_BUSINESS_NAME.toLowerCase())
+      );
+    });
+    if (ownerWorkspace) {
+      return ownerWorkspace.client_id;
+    }
+
+    const connectedWorkspace = items.find(item => !!item.phone_number);
+    if (connectedWorkspace) {
+      return connectedWorkspace.client_id;
+    }
+
+    return items[0].client_id;
   }
 }
 
