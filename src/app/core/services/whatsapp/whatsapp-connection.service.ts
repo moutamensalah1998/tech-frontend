@@ -49,6 +49,6 @@ export class WhatsAppConnectionService {
     if (options?.phone_number_id) {
       body['phone_number_id'] = options.phone_number_id;
     }
-    return this.apiService.post<ExchangeTokenResponse>(url, body, { isJson: true });
+    return this.apiService.post<ExchangeTokenResponse>(url, body, { isJson: true, retries: 0 });
   }
 }
