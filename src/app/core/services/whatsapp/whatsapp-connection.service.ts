@@ -40,7 +40,7 @@ export class WhatsAppConnectionService {
     clientId: string,
     options?: { coexistence?: boolean; waba_id?: string | null; phone_number_id?: string | null }
   ): Observable<ExchangeTokenResponse> {
-    const url = '/embedded-signup/exchange-token';
+    const url = 'v1/embedded-signup/exchange-token';
     const body: Record<string, unknown> = {
       code: code,
       client_id: clientId,
