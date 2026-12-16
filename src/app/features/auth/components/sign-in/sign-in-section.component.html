@@ -207,6 +207,11 @@
                 (click)="openForgot(); $event.preventDefault()">
                 {{ 'auth.signIn.forgotPassword' | translate }}
               </a>
+              <a
+                routerLink="/admin-login"
+                class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors duration-300 hover:underline">
+                Super Admin? Use Admin Login
+              </a>
               <app-forgot-password-dialog *ngIf="showForgot" (close)="closeForgot()"></app-forgot-password-dialog>
             </div>
 

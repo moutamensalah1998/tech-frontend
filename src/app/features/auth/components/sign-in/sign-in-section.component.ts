@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormGroup, ReactiveFormsModule, FormControl, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
+import { ActivatedRoute, Router, NavigationEnd, RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Observable, Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
@@ -21,6 +21,7 @@ import { TranslatePipe } from '../../../../core/pipes/translate.pipe';
     ReactiveFormsModule,
     CommonModule,
     NgIf,
+    RouterLink,
     ForgotPasswordDialogComponent,
     TranslatePipe
   ],
