@@ -181,18 +181,10 @@ export class BusinessProfileComponent implements OnInit {
    * tenants; the backend isolates each customer's WABA to their own account.
    */
   async connectWhatsApp(): Promise<void> {
-    await this.launchAndExchange(false);
+    await this.launchAndExchange();
   }
 
-  /**
-   * Launch the Coexistence flow to connect an existing WhatsApp Business app
-   * number so both the app and Cloud API share the same number.
-   */
-  async connectWhatsAppCoexistence(): Promise<void> {
-    await this.launchAndExchange(true);
-  }
-
-  private async launchAndExchange(coexistence: boolean): Promise<void> {
+  private async launchAndExchange(): Promise<void> {
     this.connectingWhatsApp = true;
     this.errorMessage = null;
     this.successMessage = null;
@@ -200,9 +192,7 @@ export class BusinessProfileComponent implements OnInit {
     try {
       // Step 1: Launch FB.login with the Embedded Signup configuration
       const configId = this.whatsAppConnection.getConfigId();
-      const result = coexistence
-        ? await this.facebookSDK.launchEmbeddedSignupCoexistence(configId)
-        : await this.facebookSDK.launchEmbeddedSignup(configId);
+      const result = await this.facebookSDK.launchEmbeddedSignup(configId);
 
       // Step 2: Get the authorization code from Meta
       const code = result.code;
@@ -212,11 +202,10 @@ export class BusinessProfileComponent implements OnInit {
 
       // Step 3: Send the code to the backend for token exchange.
       // The backend resolves client_id from the authenticated JWT token.
-      // Session-info IDs and the coexistence flag are forwarded so the backend
-      // can skip phone registration for Coexistence and still subscribe the
-      // app to the customer's WABA webhooks.
+      // Session-info IDs are forwarded so the backend can bind the
+      // authorization code to the exact WABA/phone pair selected in Meta.
       this.whatsAppConnection.exchangeToken(code, {
-        coexistence,
+        coexistence: false,
         waba_id: result.waba_id,
         phone_number_id: result.phone_number_id,
       }).subscribe({
