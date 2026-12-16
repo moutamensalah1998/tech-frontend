@@ -25,7 +25,8 @@ export class WhatsappIntegrationService {
   exchangeToken(request: ExchangeTokenRequest): Observable<ExchangeTokenResponse> {
     return this.apiService.post<ExchangeTokenResponse>(
       'v1/embedded-signup/exchange-token',
-      request
+      request,
+      { retries: 0 }
     );
   }
 

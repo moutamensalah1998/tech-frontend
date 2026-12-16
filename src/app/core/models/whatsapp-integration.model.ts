@@ -19,7 +19,7 @@ export interface ConnectionStatusResponse {
 // Embedded Signup interfaces
 export interface ExchangeTokenRequest {
   code: string;
-  client_id: string;
+  client_id?: string;
 }
 
 export interface ExchangeTokenResponse {
@@ -29,6 +29,7 @@ export interface ExchangeTokenResponse {
   verified_name: string;
   quality_rating: string;
   message: string;
+  connection_status: 'CONNECTED';
 }
 
 export interface MetaSDKResponse {
