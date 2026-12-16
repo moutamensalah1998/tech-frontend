@@ -6,6 +6,7 @@ import { WhatsappIntegrationService } from '../whatsapp-integration.service';
 import { MetaSdkService } from '../../meta/meta-sdk.service';
 import { AuthService } from '../../auth/auth.service';
 import { environment } from '../../../env/environment';
+import { FacebookSDKService } from '../../facebook/facebook-sdk.service';
 
 @Injectable()
 export class WhatsappIntegrationEffects {
@@ -13,7 +14,8 @@ export class WhatsappIntegrationEffects {
     private actions$: Actions,
     private whatsappIntegrationService: WhatsappIntegrationService,
     private metaSdkService: MetaSdkService,
-    private authService: AuthService
+    private authService: AuthService,
+    private facebookSDK: FacebookSDKService
   ) {}
 
   startWhatsAppSignup$ = createEffect(() =>
@@ -116,18 +118,36 @@ export class WhatsappIntegrationEffects {
       ofType(WhatsappIntegrationActions.startEmbeddedSignup),
       mergeMap(async (action) => {
         try {
-          // Initialize Meta SDK (will check HTTPS)
-          await this.metaSdkService.init();
+          const connectionType = action.connectionType || 'cloud_api';
+          const coexistence = connectionType === 'coexistence';
+          const configId = coexistence
+            ? environment.meta.coexistenceConfigId || environment.meta.configId
+            : environment.meta.configId;
 
-          // Get authorization code from Meta
-          const code = await this.whatsappIntegrationService.loginAndGetCode();
+          // Initialize Facebook SDK and run the selected embedded signup flow.
+          const result = coexistence
+            ? await this.facebookSDK.launchEmbeddedSignupCoexistence(configId)
+            : await this.facebookSDK.launchEmbeddedSignup(configId);
+
+          const requestPayload: {
+            code: string;
+            coexistence: boolean;
+            waba_id?: string | null;
+            phone_number_id?: string | null;
+            client_id?: string;
+          } = {
+            code: result.code,
+            coexistence,
+            waba_id: result.waba_id,
+            phone_number_id: result.phone_number_id,
+          };
+          if (action.clientId) {
+            requestPayload.client_id = action.clientId;
+          }
 
           // Exchange code for token via backend
           return this.whatsappIntegrationService
-            .exchangeToken({
-              code,
-              client_id: action.clientId,
-            })
+            .exchangeToken(requestPayload)
             .pipe(
               map((response) =>
                 WhatsappIntegrationActions.startEmbeddedSignupSuccess({ response })

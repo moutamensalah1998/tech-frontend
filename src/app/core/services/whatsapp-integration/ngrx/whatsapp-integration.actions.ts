@@ -50,7 +50,7 @@ export const stopPollingConnection = createAction(
 // Embedded Signup actions
 export const startEmbeddedSignup = createAction(
   '[WhatsApp Integration/API] Start Embedded Signup',
-  props<{ clientId: string }>()
+  props<{ clientId: string; connectionType?: 'cloud_api' | 'coexistence' }>()
 );
 
 export const startEmbeddedSignupSuccess = createAction(

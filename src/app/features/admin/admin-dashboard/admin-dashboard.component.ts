@@ -65,11 +65,14 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  connectWhatsApp(): void {
-    // For admin, we can pass an empty clientId or handle it differently
-    // The backend should handle admin-specific WhatsApp integration
+  connectWhatsApp(connectionType: 'cloud_api' | 'coexistence'): void {
+    // SUPER_ADMIN users do not carry a tenant client_id; backend resolves
+    // the effective client context from JWT / existing profile linkage.
     this.store.dispatch(
-      WhatsappIntegrationActions.startEmbeddedSignup({ clientId: '' })
+      WhatsappIntegrationActions.startEmbeddedSignup({
+        clientId: '',
+        connectionType,
+      })
     );
   }
 }

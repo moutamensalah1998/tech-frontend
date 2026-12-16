@@ -20,6 +20,9 @@ export interface ConnectionStatusResponse {
 export interface ExchangeTokenRequest {
   code: string;
   client_id?: string;
+  coexistence?: boolean;
+  waba_id?: string | null;
+  phone_number_id?: string | null;
 }
 
 export interface ExchangeTokenResponse {
