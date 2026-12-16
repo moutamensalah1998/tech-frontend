@@ -211,11 +211,11 @@ export class BusinessProfileComponent implements OnInit {
       }
 
       // Step 3: Send the code to the backend for token exchange.
-      // The backend extracts the client_id from the JWT token, so we pass a
-      // placeholder. Session-info IDs and the coexistence flag are forwarded
-      // so the backend can skip phone registration for Coexistence and still
-      // subscribe the app to the customer's WABA webhooks.
-      this.whatsAppConnection.exchangeToken(code, 'current', {
+      // The backend resolves client_id from the authenticated JWT token.
+      // Session-info IDs and the coexistence flag are forwarded so the backend
+      // can skip phone registration for Coexistence and still subscribe the
+      // app to the customer's WABA webhooks.
+      this.whatsAppConnection.exchangeToken(code, {
         coexistence,
         waba_id: result.waba_id,
         phone_number_id: result.phone_number_id,
