@@ -4,6 +4,7 @@ export const environment = {
   meta: {
     appId: '1506133857645770',
     configId: '1623379982850888',
+    coexistenceConfigId: '1623379982850888',
     redirectUri: 'https://prog-gate.cloud/meta/callback',
     apiVersion: 'v21.0',
   },

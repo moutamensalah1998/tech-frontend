@@ -18,11 +18,16 @@ export interface ExchangeTokenResponse {
 })
 export class WhatsAppConnectionService {
   private readonly configId = environment.meta.configId;
+  private readonly coexistenceConfigId = environment.meta.coexistenceConfigId || environment.meta.configId;
 
   constructor(private apiService: ApiService) {}
 
   getConfigId(): string {
     return this.configId;
+  }
+
+  getCoexistenceConfigId(): string {
+    return this.coexistenceConfigId;
   }
 
   /**
@@ -40,9 +45,11 @@ export class WhatsAppConnectionService {
   ): Observable<ExchangeTokenResponse> {
     const url = 'v1/embedded-signup/exchange-token';
     const body: Record<string, unknown> = {
-      code: code,
-      coexistence: options?.coexistence ?? false
+      code: code
     };
+    if (typeof options?.coexistence === 'boolean') {
+      body['coexistence'] = options.coexistence;
+    }
     if (options?.waba_id) {
       body['waba_id'] = options.waba_id;
     }

@@ -36,6 +36,7 @@ export class BusinessProfileComponent implements OnInit {
   whatsAppBusinessName: string | null = null;
   errorMessage: string | null = null;
   successMessage: string | null = null;
+  currentConnectionMethod: 'cloud_api' | 'coexistence' | null = null;
   
   // Expose enum to template
   BusinessProfileIndustryEnum = BusinessProfileIndustryEnum;
@@ -75,6 +76,7 @@ export class BusinessProfileComponent implements OnInit {
           this.imagePreviewUrl = item.profile_picture_url || null;
           this.profileForm.valueChanges.subscribe(() => {
           });
+          this.checkWhatsAppConnection();
         }
       }
     );
@@ -175,24 +177,28 @@ export class BusinessProfileComponent implements OnInit {
     return `profile.business.industries.${translationMap[industryValue] || 'otherIndustry'}`;
   }
 
-  /**
-   * Launch the Meta Embedded Signup flow (Cloud API) to connect a new
-   * WhatsApp Business Account. Uses the shared Meta App config_id for all
-   * tenants; the backend isolates each customer's WABA to their own account.
-   */
-  async connectWhatsApp(): Promise<void> {
-    await this.launchAndExchange();
+  async connectWhatsApp(
+    method: 'cloud_api' | 'coexistence' = 'cloud_api'
+  ): Promise<void> {
+    await this.launchAndExchange(method);
   }
 
-  private async launchAndExchange(): Promise<void> {
+  private async launchAndExchange(
+    method: 'cloud_api' | 'coexistence'
+  ): Promise<void> {
     this.connectingWhatsApp = true;
     this.errorMessage = null;
     this.successMessage = null;
 
     try {
       // Step 1: Launch FB.login with the Embedded Signup configuration
-      const configId = this.whatsAppConnection.getConfigId();
-      const result = await this.facebookSDK.launchEmbeddedSignup(configId);
+      const coexistence = method === 'coexistence';
+      const configId = coexistence
+        ? this.whatsAppConnection.getCoexistenceConfigId()
+        : this.whatsAppConnection.getConfigId();
+      const result = coexistence
+        ? await this.facebookSDK.launchEmbeddedSignupCoexistence(configId)
+        : await this.facebookSDK.launchEmbeddedSignup(configId);
 
       // Step 2: Get the authorization code from Meta
       const code = result.code;
@@ -205,7 +211,7 @@ export class BusinessProfileComponent implements OnInit {
       // Session-info IDs are forwarded so the backend can bind the
       // authorization code to the exact WABA/phone pair selected in Meta.
       this.whatsAppConnection.exchangeToken(code, {
-        coexistence: false,
+        coexistence,
         waba_id: result.waba_id,
         phone_number_id: result.phone_number_id,
       }).subscribe({
@@ -216,8 +222,12 @@ export class BusinessProfileComponent implements OnInit {
             this.whatsAppWabaId = response.waba_id || null;
             this.whatsAppPhoneNumber = response.business_phone_number || null;
             this.whatsAppBusinessName = response.business_name || null;
-            this.successMessage = 'WhatsApp Business Account connected successfully!';
-            this.toast.showToast('WhatsApp Business Account connected successfully!', 'success');
+            this.currentConnectionMethod = coexistence ? 'coexistence' : 'cloud_api';
+            const connectionLabel = coexistence
+              ? 'WhatsApp Business App (Coexistence)'
+              : 'WhatsApp Cloud API';
+            this.successMessage = `${connectionLabel} connected successfully!`;
+            this.toast.showToast(this.successMessage, 'success');
 
             // Refresh the business profile to show updated connection info
             this.store.dispatch(ProfileSettings.getBusinessProfile());
@@ -253,6 +263,11 @@ export class BusinessProfileComponent implements OnInit {
         this.whatsAppWabaId = profile.whatsapp_business_account_id;
         this.whatsAppPhoneNumber = profile.business_phone_number || null;
         this.whatsAppBusinessName = profile.business_name || null;
+        const platformType = String(profile.platform_type || '').toUpperCase();
+        this.currentConnectionMethod =
+          profile.is_on_biz_app === true || platformType === 'SMB_APP'
+            ? 'coexistence'
+            : 'cloud_api';
       }
     }
   }

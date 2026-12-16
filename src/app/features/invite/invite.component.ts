@@ -33,6 +33,8 @@ export class InviteComponent implements OnInit, OnDestroy {
   metaPhoneNumberId: string | null = null;
 
   private readonly metaConfigId = environment.meta.configId;
+  private readonly coexistenceMetaConfigId =
+    environment.meta.coexistenceConfigId || environment.meta.configId;
   private destroy$ = new Subject<void>();
 
   registerForm = new FormGroup({
@@ -105,9 +107,12 @@ export class InviteComponent implements OnInit, OnDestroy {
     this.error = null;
 
     const isCoexistence = this.invitation?.connection_type === 'coexistence';
+    const configId = isCoexistence
+      ? this.coexistenceMetaConfigId
+      : this.metaConfigId;
     const launch = isCoexistence
-      ? this.fbSdk.launchEmbeddedSignupCoexistence(this.metaConfigId)
-      : this.fbSdk.launchEmbeddedSignup(this.metaConfigId);
+      ? this.fbSdk.launchEmbeddedSignupCoexistence(configId)
+      : this.fbSdk.launchEmbeddedSignup(configId);
 
     launch
       .then((result) => {
